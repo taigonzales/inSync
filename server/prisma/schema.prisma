@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  spotifyId   String   @unique
+  email       String   @unique
+  displayName String
+  bio         String?
+  photos      String[]
+  age         Int?
+  location    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  musicProfile  MusicProfile?
+  swipesGiven   Swipe[]   @relation("SwiperSwipes")
+  swipesReceived Swipe[]  @relation("SwipedSwipes")
+  matchesAsUser1 Match[]  @relation("MatchUser1")
+  matchesAsUser2 Match[]  @relation("MatchUser2")
+  messagesSent   Message[]
+
+  @@map("users")
+}
+
+model MusicProfile {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  topArtists           Json     @default("[]")
+  topTracks            Json     @default("[]")
+  topGenres            String[]
+  audioFeatureAverages Json?
+  lastSyncedAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("music_profiles")
+}
+
+model Swipe {
+  id        String   @id @default(cuid())
+  swiperId  String
+  swipedId  String
+  direction String
+  createdAt DateTime @default(now())
+
+  swiper User @relation("SwiperSwipes", fields: [swiperId], references: [id], onDelete: Cascade)
+  swiped User @relation("SwipedSwipes", fields: [swipedId], references: [id], onDelete: Cascade)
+
+  @@unique([swiperId, swipedId])
+  @@map("swipes")
+}
+
+model Match {
+  id                 String   @id @default(cuid())
+  user1Id            String
+  user2Id            String
+  compatibilityScore Float
+  sharedArtists      Json     @default("[]")
+  sharedGenres       String[]
+  createdAt          DateTime @default(now())
+
+  user1    User      @relation("MatchUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2    User      @relation("MatchUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([user1Id, user2Id])
+  @@map("matches")
+}
+
+model Message {
+  id          String    @id @default(cuid())
+  matchId     String
+  senderId    String
+  content     String
+  messageType String    @default("text")
+  spotifyUri  String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
